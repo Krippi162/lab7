@@ -1,17 +1,109 @@
-// Express-застосунок. Поки що лише каркас: маршрути з'являться в наступних кроках.
+// Express-застосунок: усі маршрути з таблиці API.
+const path = require('node:path');
 const express = require('express');
+const { items } = require('./db');
+const { createUpload, checkSavedPhoto, removePhoto, BadRequest } = require('./photos');
 
-function createApp() {
+function createApp({ cacheDir }) {
   const app = express();
+  const upload = createUpload(cacheDir);
+  const publicDir = path.join(__dirname, '..', 'public');
 
-  // Невідомий шлях
+  // ---------- Допоміжні функції ----------
+
+  // Простий журнал запитів: видно в docker compose logs
+  app.use((req, res, next) => {
+    const start = Date.now();
+    res.on('finish', () => {
+      console.log(`${req.method} ${req.originalUrl} -> ${res.statusCode} (${Date.now() - start} ms)`);
+    });
+    next();
+  });
+
+  // Повне посилання на фото (http://host:port/inventory/1/photo)
+  const photoUrl = (req, id) => `${req.protocol}://${req.get('host')}/inventory/${id}/photo`;
+
+  // Перетворення рядка БД у відповідь API
+  const toJson = (req, row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    photo: row.photo_file ? photoUrl(req, row.id) : null,
+  });
+
+  // id має бути додатнім цілим числом
+  function parseId(raw) {
+    const id = Number(raw);
+    if (!/^\d+$/.test(String(raw).trim()) || !Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+      throw new BadRequest('ID має бути додатним цілим числом');
+    }
+    return id;
+  }
+
+  function notFound(res) {
+    return res.status(404).json({ error: 'Річ з таким ID не знайдено' });
+  }
+
+  // Відповідь 405 з заголовком Allow для неправильного методу на існуючому шляху
+  const methodNotAllowed = (allowed) => (req, res) => {
+    res.set('Allow', allowed.join(', '));
+    res.status(405).json({ error: `Метод ${req.method} не дозволений. Дозволені: ${allowed.join(', ')}` });
+  };
+
+  // ---------- HTML-форми ----------
+
+  app.route('/RegisterForm.html')
+    .get((req, res) => res.sendFile(path.join(publicDir, 'RegisterForm.html')))
+    .all(methodNotAllowed(['GET']));
+
+  // ---------- 1. Реєстрація (multipart/form-data) ----------
+
+  app.route('/register')
+    .post(upload.single('photo'), async (req, res) => {
+      const body = req.body ?? {};
+      const name = typeof body.inventory_name === 'string' ? body.inventory_name.trim() : '';
+      const description = typeof body.description === 'string' ? body.description.trim() : '';
+
+      if (!name) {
+        // Без імені реєстрація не відбувається — прибираємо завантажений файл
+        if (req.file) await removePhoto(cacheDir, req.file.filename);
+        throw new BadRequest("Поле inventory_name (ім'я речі) є обов'язковим");
+      }
+
+      let photo = { file: null, mime: null };
+      if (req.file) photo = await checkSavedPhoto(cacheDir, req.file);
+
+      const row = await items.create(name, description || null, photo.file, photo.mime);
+      res.status(201).location(`/inventory/${row.id}`).json(toJson(req, row));
+    })
+    .all(methodNotAllowed(['POST']));
+
+  // ---------- Невідомий шлях ----------
+
   app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено' }));
 
-  // Обробник помилок
+  // ---------- Обробник помилок ----------
+
+  // В Express 5 помилки з async-обробників автоматично потрапляють сюди
   // eslint-disable-next-line no-unused-vars
-  app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(500).json({ error: 'Внутрішня помилка сервера' });
+  app.use(async (err, req, res, next) => {
+    if (req.file) await removePhoto(cacheDir, req.file.filename).catch(() => {});
+
+    let status = err.status || err.statusCode || 500;
+    let message = err.message;
+
+    if (err.name === 'MulterError') {
+      status = 400;
+      message = err.code === 'LIMIT_FILE_SIZE' ? 'Фото занадто велике (максимум 5 МБ)' : `Помилка завантаження файлу: ${err.message}`;
+    } else if (err.type === 'entity.parse.failed') {
+      message = 'Некоректний JSON у тілі запиту';
+    }
+
+    if (status >= 500) {
+      console.error(err);
+      message = 'Внутрішня помилка сервера';
+    }
+    res.status(status).json({ error: message });
   });
 
   return app;
