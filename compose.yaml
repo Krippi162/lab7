@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - pgdata:/var/lib/postgresql/data                        # дані БД переживають перезапуск
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro  # створення таблиці
+    ports:
+      - "${DB_EXTERNAL_PORT}:5432"                             # щоб підключитися з DBeaver / psql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DB_HOST: db          # ім'я сервісу БД у мережі compose
+      DB_PORT: 5432
+    # Значення ${...} compose підставляє з файлу .env
+    command: node src/index.js --host ${HOST} --port ${PORT} --cache ${CACHE_DIR}
+    ports:
+      - "${PORT}:${PORT}"
+    volumes:
+      - photos:/data/photos        # фото переживають перезапуск
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  photos:
