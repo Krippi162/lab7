@@ -56,6 +56,9 @@ function createApp({ cacheDir }) {
     .get((req, res) => res.sendFile(path.join(publicDir, 'RegisterForm.html')))
     .all(methodNotAllowed(['GET']));
 
+  app.route('/SearchForm.html')
+    .get((req, res) => res.sendFile(path.join(publicDir, 'SearchForm.html')))
+    .all(methodNotAllowed(['GET']));
   // ---------- 1. Реєстрація (multipart/form-data) ----------
 
   app.route('/register')
@@ -160,6 +163,20 @@ function createApp({ cacheDir }) {
       res.json(toJson(req, row));
     })
     .all(methodNotAllowed(['GET', 'PUT']));
+  // ---------- 8. Пошук за ID (SearchForm.html, GET + query string) ----------
+
+  app.route('/search')
+    .get(async (req, res) => {
+      const id = parseId(req.query.id ?? '');
+      const row = await items.findById(id);
+      if (!row) return notFound(res);
+
+      const result = toJson(req, row);
+      // Неувімкнений checkbox браузер не надсилає взагалі, увімкнений — includePhoto=on
+      if (!req.query.includePhoto) delete result.photo;
+      res.json(result);
+    })
+    .all(methodNotAllowed(['GET']));
   // ---------- Невідомий шлях ----------
 
   app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено' }));
