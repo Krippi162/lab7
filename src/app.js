@@ -93,7 +93,6 @@ function createApp({ cacheDir }) {
     })
     .all(methodNotAllowed(['GET']));
 
-  // ---------- 3. Одна річ: отримати ----------
 
   // ---------- 3, 4, 7. Одна річ: отримати / змінити / видалити ----------
 
@@ -186,7 +185,7 @@ function createApp({ cacheDir }) {
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));
   // ---------- Невідомий шлях ----------
 
-  app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено!'}));
+  app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено'}));
 
   // ---------- Обробник помилок ----------
 
