@@ -1,0 +1,255 @@
+openapi: 3.0.3
+info:
+  title: Сервіс інвентаризації
+  version: 1.0.0
+  description: Лабораторна робота №7. Express.js 5 + PostgreSQL + Docker.
+servers:
+  - url: http://localhost:3000
+
+tags:
+  - name: Forms
+    description: HTML-форми
+  - name: Inventory
+    description: Речі інвентаря
+  - name: Photo
+    description: Фото речі
+
+components:
+  schemas:
+    Item:
+      type: object
+      required: [id, name, description, photo]
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: Ноутбук Lenovo }
+        description: { type: string, nullable: true, example: Аудиторія 214 }
+        photo:
+          type: string
+          format: uri
+          nullable: true
+          description: Посилання на фото або null, якщо фото немає
+          example: http://localhost:3000/inventory/1/photo
+    SearchResult:
+      type: object
+      required: [id, name, description]
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: Ноутбук Lenovo }
+        description: { type: string, nullable: true }
+        photo:
+          type: string
+          format: uri
+          nullable: true
+          description: Є у відповіді лише якщо в формі увімкнено includePhoto
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: Річ з таким ID не знайдено }
+  parameters:
+    ItemId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+  responses:
+    BadRequest:
+      description: Некоректні дані запиту
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Річ (або її фото) не знайдено
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    MethodNotAllowed:
+      description: Метод не дозволений для цього шляху (заголовок Allow містить дозволені)
+      headers:
+        Allow:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+paths:
+  /RegisterForm.html:
+    get:
+      tags: [Forms]
+      summary: Форма реєстрації речі
+      responses:
+        '200':
+          description: HTML-сторінка
+          content:
+            text/html:
+              schema: { type: string }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+
+  /SearchForm.html:
+    get:
+      tags: [Forms]
+      summary: Форма пошуку речі за ID
+      responses:
+        '200':
+          description: HTML-сторінка
+          content:
+            text/html:
+              schema: { type: string }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+
+  /register:
+    post:
+      tags: [Inventory]
+      summary: Зареєструвати нову річ
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [inventory_name]
+              properties:
+                inventory_name: { type: string, description: "Ім'я речі (обов'язкове)" }
+                description: { type: string }
+                photo: { type: string, format: binary, description: jpeg, png, gif або webp, до 5 МБ }
+      responses:
+        '201':
+          description: Річ створено
+          headers:
+            Location:
+              schema: { type: string, example: /inventory/1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+
+  /inventory:
+    get:
+      tags: [Inventory]
+      summary: Список усіх речей
+      responses:
+        '200':
+          description: Масив речей
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Item' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+
+  /inventory/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Inventory]
+      summary: Отримати одну річ
+      responses:
+        '200':
+          description: Річ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+    patch:
+      tags: [Inventory]
+      summary: Змінити ім'я та/або опис
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1 }
+                description: { type: string }
+            example: { name: Проектор Epson, description: Аудиторія 101 }
+      responses:
+        '200':
+          description: Оновлена річ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '415':
+          description: Тіло запиту не JSON
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Inventory]
+      summary: Видалити річ (разом з фото)
+      responses:
+        '204':
+          description: Видалено, тіла немає
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+
+  /inventory/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Photo]
+      summary: Отримати фото (браузер показує його як зображення)
+      responses:
+        '200':
+          description: Зображення
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/gif: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+    put:
+      tags: [Photo]
+      summary: Замінити фото (старий файл видаляється)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+      responses:
+        '200':
+          description: Річ з новим фото
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+
+  /search:
+    get:
+      tags: [Inventory]
+      summary: Пошук речі за ID (форма SearchForm.html)
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: includePhoto
+          in: query
+          required: false
+          description: Checkbox форми. Якщо присутній (on) — у відповіді є посилання на фото
+          schema: { type: string, enum: ['on'] }
+      responses:
+        '200':
+          description: Знайдена річ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }

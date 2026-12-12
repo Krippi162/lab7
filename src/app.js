@@ -1,6 +1,9 @@
 // Express-застосунок: усі маршрути з таблиці API.
 const path = require('node:path');
+const fs = require('node:fs');
 const express = require('express');
+const swaggerUi = require('swagger-ui-express');
+const yaml = require('js-yaml');
 const { items } = require('./db');
 const { createUpload, checkSavedPhoto, removePhoto, BadRequest } = require('./photos');
 
@@ -177,6 +180,10 @@ function createApp({ cacheDir }) {
       res.json(result);
     })
     .all(methodNotAllowed(['GET']));
+  // ---------- Swagger UI ----------
+
+  const openapi = yaml.load(fs.readFileSync(path.join(__dirname, '..', 'docs', 'openapi.yaml'), 'utf8'));
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));
   // ---------- Невідомий шлях ----------
 
   app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено' }));
