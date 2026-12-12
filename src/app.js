@@ -78,7 +78,26 @@ function createApp({ cacheDir }) {
     })
     .all(methodNotAllowed(['POST']));
 
-  // ---------- Невідомий шлях ----------
+    // ---------- 2. Список усіх речей ----------
+
+  app.route('/inventory')
+    .get(async (req, res) => {
+      const rows = await items.findAll();
+      res.json(rows.map((r) => toJson(req, r)));
+    })
+    .all(methodNotAllowed(['GET']));
+
+  // ---------- 3. Одна річ: отримати ----------
+
+  app.route('/inventory/:id')
+    .get(async (req, res) => {
+      const row = await items.findById(parseId(req.params.id));
+      if (!row) return notFound(res);
+      res.json(toJson(req, row));
+    })
+    .all(methodNotAllowed(['GET']));
+    
+    // ---------- Невідомий шлях ----------
 
   app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено' }));
 
