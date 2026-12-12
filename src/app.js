@@ -125,6 +125,35 @@ function createApp({ cacheDir }) {
     })
     .all(methodNotAllowed(['GET', 'PATCH']));
 
+  // ---------- 5, 6. Фото речі: отримати / замінити ----------
+
+  app.route('/inventory/:id/photo')
+    .get(async (req, res) => {
+      const row = await items.findById(parseId(req.params.id));
+      if (!row) return notFound(res);
+      if (!row.photo_file) return res.status(404).json({ error: 'У цієї речі немає фото' });
+      // Правильний Content-Type + inline => браузер показує картинку, а не завантажує
+      res.type(row.photo_mime);
+      res.set('Content-Disposition', 'inline');
+      res.sendFile(path.join(cacheDir, row.photo_file));
+    })
+    .put(upload.single('photo'), async (req, res) => {
+      const id = parseId(req.params.id);
+      if (!req.file) throw new BadRequest('Потрібно надіслати файл у полі photo (multipart/form-data)');
+
+      const existing = await items.findById(id);
+      if (!existing) {
+        await removePhoto(cacheDir, req.file.filename);
+        return notFound(res);
+      }
+
+      const photo = await checkSavedPhoto(cacheDir, req.file);
+      const row = await items.updatePhoto(id, photo.file, photo.mime);
+      // Старе фото більше не потрібне — видаляємо
+      await removePhoto(cacheDir, existing.photo_file);
+      res.json(toJson(req, row));
+    })
+    .all(methodNotAllowed(['GET', 'PUT']));
   // ---------- Невідомий шлях ----------
 
   app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено' }));
