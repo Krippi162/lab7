@@ -1,0 +1,6 @@
+{
+  "watch": ["src", "public", "docs"],
+  "ext": "js,json,html,yaml",
+  "legacyWatch": true,
+  "delay": 500
+}

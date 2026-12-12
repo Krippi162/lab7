@@ -24,10 +24,13 @@ services:
       DB_HOST: db          # ім'я сервісу БД у мережі compose
       DB_PORT: 5432
     # Значення ${...} compose підставляє з файлу .env
-    command: node src/index.js --host ${HOST} --port ${PORT} --cache ${CACHE_DIR}
+    command: npx nodemon --inspect=0.0.0.0:9229 src/index.js --host ${HOST} --port ${PORT} --cache ${CACHE_DIR}
     ports:
-      - "${PORT}:${PORT}"
+      - "${PORT}:${PORT}"          # сам сервер
+      - "${DEBUG_PORT}:9229"       # Node inspector для налагодження з Chrome
     volumes:
+      - ./:/app                    # bind mount: зміни в коді одразу видно в контейнері (для nodemon)
+      - /app/node_modules          # node_modules беремо з образу, а не з хоста
       - photos:/data/photos        # фото переживають перезапуск
     depends_on:
       db:

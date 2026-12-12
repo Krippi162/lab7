@@ -186,7 +186,7 @@ function createApp({ cacheDir }) {
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));
   // ---------- Невідомий шлях ----------
 
-  app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено' }));
+  app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено!'}));
 
   // ---------- Обробник помилок ----------
 
