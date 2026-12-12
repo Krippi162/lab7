@@ -61,3 +61,39 @@ docker compose up --build
 - `404` — немає речі з таким ID або в речі немає фото, або невідомий шлях;
 - `405` — шлях існує, але метод не підтримується (заголовок `Allow` містить дозволені методи);
 - `415` — `PATCH` надіслано не в JSON.
+
+## Адреси після запуску
+
+| Що | Адреса |
+|---|---|
+| Форма реєстрації | http://localhost:3000/RegisterForm.html |
+| Форма пошуку | http://localhost:3000/SearchForm.html |
+| Усі речі (JSON) | http://localhost:3000/inventory |
+| Swagger UI | http://localhost:3000/docs |
+| Налагодження (Chrome / Edge) | `chrome://inspect` / `edge://inspect` → localhost:9229 |
+| PostgreSQL з хоста | localhost:5433 |
+
+## Тестування
+
+Колекція Postman — `collection.json` (Import → Run). Адреса сервера задана змінною колекції `baseUrl`.
+У Settings → General → Working Directory вкажіть папку проєкту, щоб підхопилися тестові файли з `postman/`.
+
+## Структура
+
+```
+├── compose.yaml          # сервіси db і app
+├── Dockerfile            # образ сервера
+├── nodemon.json          # налаштування автоперезапуску
+├── db/init.sql           # створення таблиці inventory
+├── docs/openapi.yaml     # специфікація для Swagger UI
+├── public/               # HTML-форми (RegisterForm.html, SearchForm.html)
+├── src/
+│   ├── index.js          # точка входу
+│   ├── config.js         # аргументи commander
+│   ├── db.js             # PostgreSQL (параметризовані запити)
+│   ├── photos.js         # завантаження й перевірка фото
+│   └── app.js            # маршрути Express
+├── postman/              # тестові файли для колекції
+├── collection.json       # колекція Postman
+└── .env.sample           # приклад налаштувань
+```
