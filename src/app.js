@@ -89,7 +89,7 @@ function createApp({ cacheDir }) {
 
   // ---------- 3. Одна річ: отримати ----------
 
-  // ---------- 3, 4. Одна річ: отримати / змінити ----------
+  // ---------- 3, 4, 7. Одна річ: отримати / змінити / видалити ----------
 
   app.route('/inventory/:id')
     .get(async (req, res) => {
@@ -123,7 +123,13 @@ function createApp({ cacheDir }) {
       if (!row) return notFound(res);
       res.json(toJson(req, row));
     })
-    .all(methodNotAllowed(['GET', 'PATCH']));
+    .delete(async (req, res) => {
+      const row = await items.remove(parseId(req.params.id));
+      if (!row) return notFound(res);
+      await removePhoto(cacheDir, row.photo_file);
+      res.status(204).end();
+    })
+    .all(methodNotAllowed(['GET', 'PATCH', 'DELETE']));
 
   // ---------- 5, 6. Фото речі: отримати / замінити ----------
 
