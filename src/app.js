@@ -78,7 +78,7 @@ function createApp({ cacheDir }) {
     })
     .all(methodNotAllowed(['POST']));
 
-    // ---------- 2. Список усіх речей ----------
+  // ---------- 2. Список усіх речей ----------
 
   app.route('/inventory')
     .get(async (req, res) => {
@@ -89,15 +89,43 @@ function createApp({ cacheDir }) {
 
   // ---------- 3. Одна річ: отримати ----------
 
+  // ---------- 3, 4. Одна річ: отримати / змінити ----------
+
   app.route('/inventory/:id')
     .get(async (req, res) => {
       const row = await items.findById(parseId(req.params.id));
       if (!row) return notFound(res);
       res.json(toJson(req, row));
     })
-    .all(methodNotAllowed(['GET']));
-    
-    // ---------- Невідомий шлях ----------
+    .patch(express.json(), async (req, res) => {
+      const id = parseId(req.params.id);
+      if (!req.is('application/json')) {
+        return res.status(415).json({ error: 'Очікується Content-Type: application/json' });
+      }
+      const body = req.body ?? {};
+      const { name, description } = body;
+
+      if (name === undefined && description === undefined) {
+        throw new BadRequest('Потрібно передати name і/або description');
+      }
+      if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
+        throw new BadRequest('name має бути непорожнім рядком');
+      }
+      if (description !== undefined && description !== null && typeof description !== 'string') {
+        throw new BadRequest('description має бути рядком');
+      }
+
+      const row = await items.updateText(
+        id,
+        name === undefined ? null : name.trim(),
+        description === undefined ? null : description
+      );
+      if (!row) return notFound(res);
+      res.json(toJson(req, row));
+    })
+    .all(methodNotAllowed(['GET', 'PATCH']));
+
+  // ---------- Невідомий шлях ----------
 
   app.use((req, res) => res.status(404).json({ error: 'Шлях не знайдено' }));
 
@@ -106,7 +134,7 @@ function createApp({ cacheDir }) {
   // В Express 5 помилки з async-обробників автоматично потрапляють сюди
   // eslint-disable-next-line no-unused-vars
   app.use(async (err, req, res, next) => {
-    if (req.file) await removePhoto(cacheDir, req.file.filename).catch(() => {});
+    if (req.file) await removePhoto(cacheDir, req.file.filename).catch(() => { });
 
     let status = err.status || err.statusCode || 500;
     let message = err.message;
