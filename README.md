@@ -26,3 +26,38 @@ docker compose up --build
 | `-h, --host <host>` | адреса сервера |
 | `-p, --port <port>` | порт сервера |
 | `-c, --cache <dir>` | директорія для фото (створюється, якщо її немає) |
+
+## Таблиця API
+
+Ресурс — **річ інвентаря** (`/inventory/{id}`), підресурс — **фото речі** (`/inventory/{id}/photo`).
+
+| № | Операція | Метод і шлях | Content-Type запиту | Параметри / тіло | Відповідь (успіх) | Коди помилок |
+|---|---|---|---|---|---|---|
+| – | Форма реєстрації | `GET /RegisterForm.html` | – | – | 200, `text/html` | 405 |
+| – | Форма пошуку | `GET /SearchForm.html` | – | – | 200, `text/html` | 405 |
+| 1 | Реєстрація речі | `POST /register` | `multipart/form-data` | `inventory_name`: string, **обов'язк.**; `description`: string, необов'язк.; `photo`: file (jpeg/png/gif/webp, ≤5 МБ), необов'язк. | 201, `application/json` — Item, заголовок `Location` | 400, 405 |
+| 2 | Список усіх речей | `GET /inventory` | – | – | 200, `application/json` — масив Item | 405 |
+| 3 | Одна річ | `GET /inventory/{id}` | – | `id`: integer ≥ 1 (шлях) | 200, `application/json` — Item | 400, 404, 405 |
+| 4 | Зміна імені та/або опису | `PATCH /inventory/{id}` | `application/json` | `name`: string, непорожній; `description`: string; потрібне хоча б одне | 200, `application/json` — Item | 400, 404, 405, 415 |
+| 5 | Отримати фото | `GET /inventory/{id}/photo` | – | `id` (шлях) | 200, `image/jpeg` \| `image/png` \| `image/gif` \| `image/webp` | 400, 404, 405 |
+| 6 | Замінити фото | `PUT /inventory/{id}/photo` | `multipart/form-data` | `photo`: file, **обов'язк.** | 200, `application/json` — Item | 400, 404, 405 |
+| 7 | Видалити річ | `DELETE /inventory/{id}` | – | `id` (шлях) | 204, без тіла | 400, 404, 405 |
+| 8 | Пошук за ID (форма) | `GET /search` | – (параметри в query string) | `id`: integer ≥ 1, **обов'язк.**; `includePhoto`: `on`, необов'язк. (checkbox) | 200, `application/json` — Item (поле `photo` лише якщо `includePhoto`) | 400, 404, 405 |
+
+**Item** (`application/json`):
+
+| Поле | Тип | Обов'язкове | Опис |
+|---|---|---|---|
+| `id` | integer | так | унікальний ID |
+| `name` | string | так | ім'я речі |
+| `description` | string \| null | так | опис |
+| `photo` | string (URL) \| null | так | посилання на фото, напр. `http://localhost:3000/inventory/1/photo` |
+
+**Помилка** — завжди `application/json`: `{ "error": "текст помилки" }`.
+
+**Коди відповідей:**
+- `200` — успіх з тілом; `201` — річ створено; `204` — видалено, тіла немає;
+- `400` — некоректні дані (немає імені, ID не число, файл не зображення, некоректний JSON);
+- `404` — немає речі з таким ID або в речі немає фото, або невідомий шлях;
+- `405` — шлях існує, але метод не підтримується (заголовок `Allow` містить дозволені методи);
+- `415` — `PATCH` надіслано не в JSON.
